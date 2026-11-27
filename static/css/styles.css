@@ -558,7 +558,7 @@ section { padding: 80px 0; }
   color: #6a8aaa;
 }
 
-.services-images { background: var(--ink); padding: 72px 0; }
+.services-images {padding: 72px 0; }
 
 /* FAQ section */
 
