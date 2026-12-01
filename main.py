@@ -5,6 +5,7 @@ import ssl
 import sqlite3
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
+from datetime import datetime
 
 from flask import Flask, render_template, request, jsonify, send_from_directory, redirect, url_for
 from dotenv import load_dotenv
@@ -44,6 +45,10 @@ init_db()
 # ═══════════════════════════════════════════════════════════
 #  PAGE ROUTES
 # ═══════════════════════════════════════════════════════════
+
+@app.context_processor
+def inject_current_year():
+    return {'current_year': datetime.now().year}
 
 @app.route("/")
 def home():
