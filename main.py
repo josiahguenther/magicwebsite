@@ -6,14 +6,17 @@ import sqlite3
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 from datetime import datetime
+import psycopg2
+from psycopg2.extras import RealDictCursor
 
 from flask import Flask, render_template, request, jsonify, send_from_directory, redirect, url_for
 from dotenv import load_dotenv
 
 def get_db_connection():
-    conn = sqlite3.connect("useless_accomplishments.db")
-    conn.row_factory = sqlite3.Row
-    return conn
+    return psycopg2.connect(
+        os.environ["DATABASE_URL"],
+        cursor_factory=RealDictCursor
+    )
 
 # ── Load environment variables from .env ──────────────────
 load_dotenv()
@@ -29,18 +32,23 @@ resend.api_key = os.getenv("RESEND_API_KEY")
 def init_db():
     conn = get_db_connection()
 
-    conn.execute("""
-        CREATE TABLE IF NOT EXISTS accomplishments (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            name TEXT NOT NULL
-        )
-    """)
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS accomplishments (
+                    id SERIAL PRIMARY KEY,
+                    name TEXT NOT NULL
+                )
+            """)
 
-    conn.commit()
-    conn.close()
+        conn.commit()
+
+    finally:
+        conn.close()
 
 
 init_db()
+
 
 # ═══════════════════════════════════════════════════════════
 #  PAGE ROUTES
@@ -88,20 +96,26 @@ def commas():
 def do_not_click():
 
     if request.method == "POST":
-        name = request.form.get("name")
+        name = request.form.get("name", "").strip()
 
-        if name and name.strip():
+        if name and len(name) <= 50:
             conn = get_db_connection()
 
-            conn.execute(
-                "INSERT INTO accomplishments (name) VALUES (?)",
-                (name.strip(),)
+            try:
+                with conn.cursor() as cursor:
+                    cursor.execute(
+                        "INSERT INTO accomplishments (name) VALUES (%s)",
+                        (name,)
+                    )
+
+                conn.commit()
+
+            finally:
+                conn.close()
+
+            return redirect(
+                url_for("wall_of_useless_accomplishments")
             )
-
-            conn.commit()
-            conn.close()
-
-            return redirect(url_for("wall_of_useless_accomplishments"))
 
     return render_template("do_not_click.html")
 
@@ -111,11 +125,16 @@ def wall_of_useless_accomplishments():
 
     conn = get_db_connection()
 
-    names = conn.execute(
-        "SELECT name FROM accomplishments ORDER BY id DESC"
-    ).fetchall()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute(
+                "SELECT name FROM accomplishments ORDER BY id DESC"
+            )
 
-    conn.close()
+            names = cursor.fetchall()
+
+    finally:
+        conn.close()
 
     return render_template(
         "wall_of_useless_accomplishments.html",
